@@ -1,0 +1,124 @@
+generator client {
+    provider = "prisma-client-js"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+    ADMIN
+    PARTNER
+    VIEWER
+}
+
+enum OrderStatus {
+    PENDING
+    CONFIRMED
+    FAILED
+    REFUNDED
+}
+
+enum LedgerEventType {
+    RESERVE_CREATED
+    RESERVE_RELEASED
+    RESERVE_CAPTURED
+    BALANCE_ADDED
+    REFUND_PROCESSED
+    ORDER_CREATED
+    ORDER_FAILED
+    ORDER_REFUNDED
+}
+
+model User {
+    id        String   @id @default(uuid())
+    email     String   @unique
+    password  String
+    role      UserRole
+    partnerId String?  @unique
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    partner Partner?
+
+    @@index([email])
+    @@index([role])
+}
+
+model Partner {
+    id                String   @id @default(uuid())
+    name              String
+    totalBalance      Decimal  @default(0)
+    availableBalance  Decimal  @default(0)
+    reserveBalance    Decimal  @default(0)
+    reservePercentage Decimal  @default(10)
+    isActive          Boolean  @default(true)
+    createdAt         DateTime @default(now())
+    updatedAt         DateTime @updatedAt
+
+    user    User?    @relation(fields: [userId], references: [id])
+    userId  String?  @unique
+    orders  Order[]
+    ledgers Ledger[]
+
+    @@index([name])
+    @@index([isActive])
+}
+
+model Order {
+    id             String      @id @default(uuid())
+    partnerId      String
+    amount         Decimal
+    status         OrderStatus @default(PENDING)
+    providerRef    String? // Simulated provider reference
+    idempotencyKey String?     @unique
+    metadata       Json? // Additional order data
+    createdAt      DateTime    @default(now())
+    updatedAt      DateTime    @updatedAt
+
+    partner Partner  @relation(fields: [partnerId], references: [id])
+    ledgers Ledger[]
+
+    @@index([partnerId])
+    @@index([status])
+    @@index([createdAt])
+    @@index([idempotencyKey])
+}
+
+model Ledger {
+    id              String          @id @default(uuid())
+    partnerId       String
+    orderId         String?
+    eventType       LedgerEventType
+    amount          Decimal
+    beforeTotal     Decimal
+    afterTotal      Decimal
+    beforeAvailable Decimal
+    afterAvailable  Decimal
+    beforeReserve   Decimal
+    afterReserve    Decimal
+    actorId         String // User ID who performed the action
+    notes           String?
+    createdAt       DateTime        @default(now())
+
+    partner Partner @relation(fields: [partnerId], references: [id])
+    order   Order?  @relation(fields: [orderId], references: [id])
+
+    @@index([partnerId])
+    @@index([orderId])
+    @@index([createdAt])
+    @@index([eventType])
+}
+
+model IdempotencyKey {
+    id          String   @id @default(uuid())
+    key         String   @unique
+    requestHash String // Hash of the request to ensure same payload
+    response    Json // Store the successful response
+    createdAt   DateTime @default(now())
+    expiresAt   DateTime
+
+    @@index([key])
+    @@index([expiresAt])
+}

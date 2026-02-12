@@ -1,0 +1,14 @@
+
+node_modules
+dist
+coverage
+.git
+.env
+.env.test
+.env.production
+logs
+npm-debug.log
+yarn-error.log
+docker-compose.yml
+Dockerfile
+README.md
